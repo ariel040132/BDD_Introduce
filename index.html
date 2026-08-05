@@ -1,0 +1,1076 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="用測試自動化實例理解 OOP、BDD，以及 Feature、Steps、Pages 與底層模組如何合作。">
+  <title>從需求到自動化：OOP × BDD 實戰指南</title>
+  <style>
+    :root {
+      --ink: #182326;
+      --muted: #5f6d6f;
+      --paper: #f5f2e9;
+      --surface: #fffdf7;
+      --line: #d9d4c7;
+      --violet: #7358a6;
+      --violet-soft: #ede7f7;
+      --blue: #2f6d8c;
+      --blue-soft: #e4f0f5;
+      --green: #28715f;
+      --green-soft: #e2f1eb;
+      --orange: #ba643b;
+      --orange-soft: #f8e9df;
+      --gold: #d5a52e;
+      --navy: #16363b;
+      --shadow: 0 18px 45px rgba(28, 43, 42, .10);
+      --radius: 22px;
+      --sidebar: 270px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 28px; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 4%, rgba(213, 165, 46, .12), transparent 25rem),
+        radial-gradient(circle at 96% 12%, rgba(47, 109, 140, .10), transparent 28rem),
+        var(--paper);
+      font-family: Inter, "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+      line-height: 1.75;
+    }
+
+    a { color: inherit; }
+    button { font: inherit; }
+    code, pre { font-family: "Cascadia Code", Consolas, monospace; }
+    ::selection { color: #fff; background: var(--green); }
+
+    .progress {
+      position: fixed;
+      inset: 0 auto auto 0;
+      z-index: 100;
+      width: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--gold), var(--orange), var(--violet), var(--blue));
+      box-shadow: 0 0 12px rgba(115, 88, 166, .45);
+    }
+
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 30;
+      width: var(--sidebar);
+      padding: 30px 22px;
+      color: #eef7f5;
+      background: var(--navy);
+      overflow-y: auto;
+      transition: transform .25s ease;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border: 1px solid rgba(255,255,255,.28);
+      border-radius: 14px;
+      background: linear-gradient(135deg, rgba(213,165,46,.9), rgba(186,100,59,.9));
+      font-weight: 900;
+      letter-spacing: -.08em;
+      box-shadow: 0 8px 20px rgba(0,0,0,.18);
+    }
+
+    .brand strong { display: block; font-size: .98rem; letter-spacing: .06em; }
+    .brand small { color: #a9bfbc; font-size: .72rem; }
+    .nav-label {
+      margin: 24px 10px 8px;
+      color: #829f9b;
+      font-size: .7rem;
+      font-weight: 800;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .nav-link {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      color: #c8d8d6;
+      font-size: .86rem;
+      text-decoration: none;
+      transition: .2s ease;
+    }
+
+    .nav-link::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #607f7a;
+      transition: .2s ease;
+    }
+
+    .nav-link:hover, .nav-link.active { color: #fff; background: rgba(255,255,255,.09); }
+    .nav-link.active::before { background: var(--gold); box-shadow: 0 0 0 4px rgba(213,165,46,.15); }
+
+    .sidebar-note {
+      margin-top: 28px;
+      padding: 15px;
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 14px;
+      color: #a9bfbc;
+      background: rgba(255,255,255,.04);
+      font-size: .75rem;
+    }
+
+    .menu-toggle {
+      display: none;
+      position: fixed;
+      inset: 14px auto auto 14px;
+      z-index: 50;
+      width: 44px;
+      height: 44px;
+      border: 0;
+      border-radius: 13px;
+      color: white;
+      background: var(--navy);
+      box-shadow: var(--shadow);
+      cursor: pointer;
+    }
+
+    main { margin-left: var(--sidebar); }
+    .wrap { width: min(1120px, calc(100% - 64px)); margin-inline: auto; }
+
+    .hero {
+      position: relative;
+      min-height: 94vh;
+      display: grid;
+      align-items: center;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      top: 9%;
+      right: 4%;
+      width: 380px;
+      height: 380px;
+      border: 1px solid rgba(22,54,59,.10);
+      border-radius: 50%;
+      box-shadow: 0 0 0 55px rgba(47,109,140,.035), 0 0 0 110px rgba(115,88,166,.025);
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      color: var(--orange);
+      font-size: .76rem;
+      font-weight: 900;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    .eyebrow::before { content: ""; width: 28px; height: 2px; background: currentColor; }
+    h1, h2, h3 { margin-top: 0; line-height: 1.18; letter-spacing: -.035em; }
+    h1 { max-width: 850px; margin: 20px 0 24px; font-size: clamp(3rem, 7vw, 6.8rem); }
+    h1 span { color: var(--green); }
+    h2 { margin-bottom: 18px; font-size: clamp(2rem, 4vw, 3.6rem); }
+    h3 { margin-bottom: 12px; font-size: 1.25rem; }
+    .hero-lead { max-width: 760px; color: var(--muted); font-size: clamp(1.08rem, 2vw, 1.35rem); }
+
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 34px 0 52px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 12px 18px;
+      border: 1px solid var(--navy);
+      border-radius: 999px;
+      text-decoration: none;
+      font-weight: 800;
+      transition: transform .2s ease, box-shadow .2s ease;
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgba(22,54,59,.15); }
+    .btn-primary { color: #fff; background: var(--navy); }
+    .btn-secondary { background: rgba(255,255,255,.45); }
+
+    .hero-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; max-width: 900px; }
+    .hero-chip {
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: rgba(255,253,247,.68);
+      backdrop-filter: blur(8px);
+    }
+    .hero-chip strong { display: block; font-size: 1.05rem; }
+    .hero-chip small { color: var(--muted); }
+    .hero-chip:nth-child(1) { border-top: 4px solid var(--violet); }
+    .hero-chip:nth-child(2) { border-top: 4px solid var(--blue); }
+    .hero-chip:nth-child(3) { border-top: 4px solid var(--green); }
+    .hero-chip:nth-child(4) { border-top: 4px solid var(--orange); }
+
+    section { padding: 96px 0; }
+    section:nth-of-type(even) { background: rgba(255,255,255,.28); }
+    .section-head { max-width: 820px; margin-bottom: 42px; }
+    .section-no { color: var(--gold); font-size: .8rem; font-weight: 900; letter-spacing: .18em; }
+    .section-intro { color: var(--muted); font-size: 1.08rem; }
+
+    .thesis {
+      position: relative;
+      margin: 34px 0;
+      padding: 28px 32px 28px 38px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      font-family: Georgia, "Noto Serif TC", serif;
+      font-size: clamp(1.25rem, 2.6vw, 1.9rem);
+      line-height: 1.55;
+    }
+    .thesis::before { content: "“"; position: absolute; top: -20px; left: 12px; color: var(--gold); font-size: 5rem; line-height: 1; }
+    .thesis em { color: var(--green); font-style: normal; font-weight: 800; }
+
+    .grid-2, .grid-3, .grid-4 { display: grid; gap: 20px; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    .card {
+      padding: 25px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: 0 10px 30px rgba(28,43,42,.06);
+    }
+    .card p:last-child { margin-bottom: 0; }
+    .card-kicker { color: var(--muted); font-size: .74rem; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+    .icon {
+      display: grid;
+      width: 46px;
+      height: 46px;
+      margin-bottom: 18px;
+      place-items: center;
+      border-radius: 14px;
+      font-weight: 900;
+    }
+    .violet { color: var(--violet); background: var(--violet-soft); }
+    .blue { color: var(--blue); background: var(--blue-soft); }
+    .green { color: var(--green); background: var(--green-soft); }
+    .orange { color: var(--orange); background: var(--orange-soft); }
+
+    .layer-stack { display: grid; gap: 12px; margin-top: 32px; }
+    .layer {
+      display: grid;
+      grid-template-columns: 145px 1fr 1.25fr;
+      gap: 18px;
+      align-items: center;
+      padding: 17px 20px;
+      border-radius: 15px;
+      transition: transform .2s ease;
+    }
+    .layer:hover { transform: translateX(6px); }
+    .layer strong { font-size: 1rem; }
+    .layer small { color: var(--muted); }
+    .layer .rule { font-size: .9rem; font-weight: 700; }
+    .layer-feature { background: var(--violet-soft); border-left: 5px solid var(--violet); }
+    .layer-step { background: var(--blue-soft); border-left: 5px solid var(--blue); }
+    .layer-page { background: var(--green-soft); border-left: 5px solid var(--green); }
+    .layer-module { background: var(--orange-soft); border-left: 5px solid var(--orange); }
+    .layer-device { background: #e7e9e8; border-left: 5px solid #71807e; }
+
+    .arrow-down { width: 2px; height: 24px; margin: -6px auto; background: var(--line); position: relative; }
+    .arrow-down::after { content: ""; position: absolute; bottom: -1px; left: -4px; width: 8px; height: 8px; border-right: 2px solid var(--line); border-bottom: 2px solid var(--line); transform: rotate(45deg); }
+
+    .anatomy {
+      display: grid;
+      grid-template-columns: .9fr 1.1fr;
+      gap: 32px;
+      align-items: center;
+    }
+    .object-orbit { position: relative; min-height: 420px; display: grid; place-items: center; }
+    .object-core {
+      display: grid;
+      width: 170px;
+      height: 170px;
+      place-items: center;
+      border: 2px solid var(--green);
+      border-radius: 50%;
+      background: var(--green-soft);
+      color: var(--green);
+      text-align: center;
+      box-shadow: 0 0 0 24px rgba(40,113,95,.05);
+      font-weight: 900;
+    }
+    .orbit-item { position: absolute; width: 130px; padding: 12px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); text-align: center; box-shadow: var(--shadow); }
+    .orbit-item strong { display: block; }
+    .orbit-item small { color: var(--muted); }
+    .orbit-item:nth-child(2) { top: 15px; left: 50%; transform: translateX(-50%); }
+    .orbit-item:nth-child(3) { top: 50%; right: 0; transform: translateY(-50%); }
+    .orbit-item:nth-child(4) { bottom: 15px; left: 50%; transform: translateX(-50%); }
+    .orbit-item:nth-child(5) { top: 50%; left: 0; transform: translateY(-50%); }
+
+    .code-window {
+      overflow: hidden;
+      border: 1px solid #294448;
+      border-radius: 18px;
+      color: #deebe8;
+      background: #102c31;
+      box-shadow: var(--shadow);
+    }
+    .code-head { display: flex; align-items: center; gap: 7px; padding: 13px 17px; border-bottom: 1px solid rgba(255,255,255,.1); background: #17383e; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; }
+    .dot:nth-child(1) { background: #ee7d65; }
+    .dot:nth-child(2) { background: #e6bd5b; }
+    .dot:nth-child(3) { background: #69b98c; }
+    .code-head span:last-child { margin-left: 8px; color: #8caaa6; font-size: .75rem; }
+    pre { margin: 0; padding: 23px; overflow-x: auto; font-size: .83rem; line-height: 1.65; }
+    .kw { color: #d4a7ff; }
+    .fn { color: #81d4fa; }
+    .str { color: #f3c976; }
+    .cm { color: #74918d; }
+    .bad-label, .good-label { display: inline-block; margin-bottom: 10px; font-size: .76rem; font-weight: 900; letter-spacing: .12em; }
+    .bad-label { color: #b74e3d; }
+    .good-label { color: var(--green); }
+
+    .god-object {
+      display: grid;
+      grid-template-columns: .8fr 80px 1.2fr;
+      align-items: center;
+      gap: 18px;
+      margin-top: 32px;
+    }
+    .god-core { padding: 28px; border: 2px dashed #c25b45; border-radius: var(--radius); background: #fff0e9; }
+    .responsibilities { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .pill { padding: 7px 11px; border: 1px solid rgba(186,100,59,.28); border-radius: 999px; color: #8d442f; background: #fff; font-size: .78rem; font-weight: 800; }
+    .split-arrow { color: var(--muted); text-align: center; font-size: 2rem; }
+    .capabilities { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .capability { padding: 15px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
+    .capability strong { display: block; color: var(--green); }
+    .capability small { color: var(--muted); }
+
+    .compare { width: 100%; border-spacing: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); box-shadow: 0 10px 30px rgba(28,43,42,.05); }
+    .compare th, .compare td { padding: 15px 18px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    .compare th { color: #fff; background: var(--navy); }
+    .compare tr:last-child td { border-bottom: 0; }
+    .compare td:first-child { width: 27%; font-weight: 800; }
+    .compare tbody tr:hover { background: #faf7ee; }
+
+    .gherkin { border-left: 5px solid var(--violet); }
+    .step-flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 30px 0; }
+    .step-node { position: relative; padding: 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .step-node:not(:last-child)::after { content: "→"; position: absolute; top: 50%; right: -19px; z-index: 2; color: var(--muted); transform: translateY(-50%); font-weight: 900; }
+    .step-node strong { display: block; margin-bottom: 6px; }
+    .step-node small { color: var(--muted); }
+
+    .do-dont { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .do, .dont { padding: 25px; border-radius: var(--radius); }
+    .do { border: 1px solid #abd1c3; background: var(--green-soft); }
+    .dont { border: 1px solid #e5b5a5; background: var(--orange-soft); }
+    .checklist { margin: 16px 0 0; padding: 0; list-style: none; }
+    .checklist li { position: relative; padding: 6px 0 6px 27px; }
+    .checklist li::before { position: absolute; left: 0; font-weight: 900; }
+    .do .checklist li::before { content: "✓"; color: var(--green); }
+    .dont .checklist li::before { content: "×"; color: #b74e3d; }
+
+    .timeline { position: relative; display: grid; gap: 18px; margin-top: 30px; padding-left: 34px; }
+    .timeline::before { content: ""; position: absolute; inset: 8px auto 8px 8px; width: 2px; background: linear-gradient(var(--violet), var(--orange)); }
+    .timeline-item { position: relative; padding: 20px 23px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+    .timeline-item::before { content: ""; position: absolute; top: 25px; left: -33px; width: 12px; height: 12px; border: 4px solid var(--paper); border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
+    .timeline-item strong { color: var(--navy); }
+
+    .prompt-box { position: relative; padding-top: 48px; }
+    .prompt-box::before { content: "可重複使用的 AI 指令"; position: absolute; top: 0; left: 0; padding: 8px 13px; border-radius: 10px 10px 0 0; color: white; background: var(--violet); font-size: .76rem; font-weight: 900; letter-spacing: .08em; }
+    .prompt-box pre { white-space: pre-wrap; }
+
+    .summary-banner {
+      padding: 48px;
+      border-radius: 30px;
+      color: #edf6f4;
+      background:
+        radial-gradient(circle at 85% 20%, rgba(213,165,46,.24), transparent 18rem),
+        var(--navy);
+      box-shadow: var(--shadow);
+    }
+    .summary-banner h2 { color: #fff; }
+    .takeaways { display: grid; gap: 13px; margin-top: 28px; counter-reset: takeaway; }
+    .takeaway { display: grid; grid-template-columns: 40px 1fr; gap: 13px; align-items: center; color: #cfe0dd; }
+    .takeaway::before { counter-increment: takeaway; content: counter(takeaway); display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; color: var(--gold); font-weight: 900; }
+
+    footer { padding: 40px 0 70px; color: var(--muted); text-align: center; font-size: .82rem; }
+    .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 980px) {
+      :root { --sidebar: 250px; }
+      .grid-4 { grid-template-columns: repeat(2, 1fr); }
+      .layer { grid-template-columns: 120px 1fr; }
+      .layer .rule { grid-column: 2; }
+      .anatomy { grid-template-columns: 1fr; }
+      .object-orbit { max-width: 520px; width: 100%; margin: auto; }
+      .god-object { grid-template-columns: 1fr; }
+      .split-arrow { transform: rotate(90deg); }
+      .step-flow { grid-template-columns: 1fr 1fr; }
+      .step-node:nth-child(2)::after { display: none; }
+    }
+
+    @media (max-width: 760px) {
+      body { overflow-x: hidden; }
+      .menu-toggle { display: grid !important; place-items: center; }
+      .sidebar { transform: translateX(-100%); box-shadow: 12px 0 35px rgba(0,0,0,.2); }
+      .sidebar.open { transform: translateX(0); }
+      main { margin-left: 0; }
+      .wrap { width: auto; margin-inline: 17px; }
+      .hero { min-height: auto; padding: 110px 0 70px; }
+      .hero::after { display: none; }
+      .eyebrow { max-width: 100%; font-size: .64rem; letter-spacing: .1em; line-height: 1.5; }
+      h1 { font-size: clamp(2.65rem, 14vw, 4.5rem); }
+      .hero-lead { max-width: 100%; overflow-wrap: anywhere; }
+      section { padding: 72px 0; }
+      .hero-strip, .grid-2, .grid-3, .grid-4, .do-dont { width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+      .hero-chip, .card { min-width: 0; }
+      .layer { grid-template-columns: 1fr; gap: 4px; }
+      .layer .rule { grid-column: 1; }
+      .object-orbit { min-height: 520px; }
+      .orbit-item:nth-child(3) { top: 48%; right: 4px; }
+      .orbit-item:nth-child(5) { top: 48%; left: 4px; }
+      .capabilities, .step-flow { grid-template-columns: 1fr; }
+      .step-node:not(:last-child)::after { content: "↓"; top: auto; right: 50%; bottom: -29px; transform: translateX(50%); }
+      .step-node:nth-child(2)::after { display: block; }
+      .compare { display: block; overflow-x: auto; }
+      .summary-banner { padding: 30px 24px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition: none !important; }
+      .reveal { opacity: 1; transform: none; }
+    }
+
+    @media print {
+      .sidebar, .menu-toggle, .progress, .hero-actions { display: none !important; }
+      main { margin: 0; }
+      body { background: white; font-size: 10pt; }
+      .wrap { width: 92%; }
+      .hero { min-height: auto; padding: 30px 0; }
+      section { padding: 28px 0; break-inside: avoid; }
+      .card, .code-window, .thesis, .summary-banner { box-shadow: none; }
+      .reveal { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress" id="progress" aria-hidden="true"></div>
+  <button class="menu-toggle" id="menuToggle" aria-label="開啟章節選單" aria-expanded="false">☰</button>
+
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">O×B</div>
+      <div><strong>OOP × BDD</strong><small>測試自動化實戰指南</small></div>
+    </div>
+    <div class="nav-label">Start here</div>
+    <a class="nav-link active" href="#top">首頁</a>
+    <a class="nav-link" href="#why">為什麼需要分層</a>
+    <a class="nav-link" href="#architecture">完整架構</a>
+    <div class="nav-label">OOP</div>
+    <a class="nav-link" href="#oop">OOP 的真正意義</a>
+    <a class="nav-link" href="#pillars">四大特性</a>
+    <a class="nav-link" href="#responsibility">責任與物件邊界</a>
+    <a class="nav-link" href="#page-object">Page Object</a>
+    <div class="nav-label">BDD</div>
+    <a class="nav-link" href="#bdd">BDD 的核心</a>
+    <a class="nav-link" href="#gherkin">Given／When／Then</a>
+    <a class="nav-link" href="#scenario">好場景的條件</a>
+    <div class="nav-label">Together</div>
+    <a class="nav-link" href="#together">OOP 與 BDD 如何合作</a>
+    <a class="nav-link" href="#walkthrough">完整呼叫鏈</a>
+    <a class="nav-link" href="#ai">與 AI 協作</a>
+    <a class="nav-link" href="#summary">五句話帶走</a>
+    <div class="sidebar-note">離線可用 · 響應式版面<br>可直接用瀏覽器列印成 PDF</div>
+  </aside>
+
+  <main>
+    <header class="hero" id="top">
+      <div class="wrap">
+        <div class="eyebrow">Automation architecture, made readable</div>
+        <h1>從需求到<br><span>自動化程式</span></h1>
+        <p class="hero-lead">用真實的測試自動化情境，理解 OOP 如何整理程式、BDD 如何整理需求，以及 Feature、Steps、Pages、Module 為什麼需要各守邊界。</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="#why">開始閱讀 <span>↓</span></a>
+          <a class="btn btn-secondary" href="#summary">先看重點</a>
+        </div>
+        <div class="hero-strip" aria-label="架構層級">
+          <div class="hero-chip"><strong>Feature</strong><small>測試意圖</small></div>
+          <div class="hero-chip"><strong>Steps</strong><small>語言轉接</small></div>
+          <div class="hero-chip"><strong>Pages</strong><small>領域行為</small></div>
+          <div class="hero-chip"><strong>Module</strong><small>技術實作</small></div>
+        </div>
+      </div>
+    </header>
+
+    <section id="why">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="section-no">01 · THE PROBLEM</div>
+          <h2>問題通常不是「程式不能跑」</h2>
+          <p class="section-intro">真正拖慢團隊的，是每次修改都必須重新理解大量細節，而且沒有人能快速說清楚：這段程式到底屬於哪一層？</p>
+        </div>
+        <div class="grid-4">
+          <article class="card reveal"><div class="icon violet">01</div><h3>需求難讀</h3><p>測試案例充滿 XPath、ADB 指令與固定等待，非開發同事無法確認測試意圖。</p></article>
+          <article class="card reveal"><div class="icon blue">02</div><h3>修改範圍失控</h3><p>同一個 locator 散落在多個測試中，畫面一改就必須逐檔修補。</p></article>
+          <article class="card reveal"><div class="icon green">03</div><h3>責任混在一起</h3><p>一個函式同時建立環境、操作 UI、驗證結果、輸出報告與清理資料。</p></article>
+          <article class="card reveal"><div class="icon orange">04</div><h3>AI 產出不一致</h3><p>只說「改成 OOP」，AI 很可能只是把所有函式縮排進同一個巨大 class。</p></article>
+        </div>
+        <blockquote class="thesis reveal">好架構的目的，不是讓程式看起來更厲害；而是讓每個人都能快速找到<em>正確的修改位置</em>。</blockquote>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="section-no">02 · THE MAP</div>
+          <h2>先看完整地圖</h2>
+          <p class="section-intro">每一層回答不同問題。清楚的依賴方向，讓需求文字不會被技術細節污染，底層變更也不會一路震動到 Feature。</p>
+        </div>
+        <div class="layer-stack reveal">
+          <div class="layer layer-feature"><strong>Feature</strong><small>測試什麼？預期什麼？</small><span class="rule">只描述可理解、可驗證的行為</span></div>
+          <div class="arrow-down"></div>
+          <div class="layer layer-step"><strong>Step Definitions</strong><small>自然語言如何接到程式？</small><span class="rule">薄轉接：轉參數、呼叫 Page、保存結果</span></div>
+          <div class="arrow-down"></div>
+          <div class="layer layer-page"><strong>Page / Domain Objects</strong><small>使用者可以執行什麼行為？</small><span class="rule">封裝 locator，公開領域語言 API</span></div>
+          <div class="arrow-down"></div>
+          <div class="layer layer-module"><strong>Module / Services</strong><small>技術上如何做到？</small><span class="rule">Appium、ADB、CAN、OCR 與 retry</span></div>
+          <div class="arrow-down"></div>
+          <div class="layer layer-device"><strong>HU / Phone / Bench</strong><small>實際系統與硬體</small><span class="rule">真實狀態、時序與外部依賴</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="oop">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="section-no">03 · OBJECT-ORIENTED THINKING</div>
+          <h2>OOP 不只是 class</h2>
+          <p class="section-intro">OOP 是把狀態與相關行為放進具有明確責任的物件，再讓物件透過穩定介面合作。</p>
+        </div>
+        <div class="anatomy">
+          <div class="object-orbit reveal">
+            <div class="object-core">DeviceManager<br>Page</div>
+            <div class="orbit-item"><strong>Identity</strong><small>這是誰？</small></div>
+            <div class="orbit-item"><strong>State</strong><small>保存 driver</small></div>
+            <div class="orbit-item"><strong>Behavior</strong><small>open / connect</small></div>
+            <div class="orbit-item"><strong>Dependency</strong><small>Appium helpers</small></div>
+          </div>
+          <div class="reveal">
+            <div class="code-window">
+              <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>domain_language.py</span></div>
+              <pre><span class="cm"># 呼叫端描述意圖，不描述操作細節</span>
+device_manager = <span class="fn">DeviceManagerPage</span>(driver)
+
+device_manager.<span class="fn">open</span>()
+device_manager.<span class="fn">tap_add_device</span>()
+device_manager.<span class="fn">search_and_confirm_phone</span>(<span class="str">"Pixel 10"</span>)</pre>
+            </div>
+            <blockquote class="thesis">物件的價值在於提供<em>穩定、可理解的介面</em>，而不是把程式碼換一個容器。</blockquote>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="pillars">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="section-no">04 · FOUR IDEAS</div>
+          <h2>四大特性，放回實務情境</h2>
+          <p class="section-intro">不用背名詞。只要知道每一個概念正在替我們隱藏什麼、保護什麼，以及何時不該濫用。</p>
+        </div>
+        <div class="grid-2">
+          <article class="card reveal"><div class="card-kicker">Encapsulation</div><h3>封裝</h3><p>外部呼叫 <code>tap_add_device()</code>，不需要知道 XPath、等待方式或 popup 如何處理。</p></article>
+          <article class="card reveal"><div class="card-kicker">Abstraction</div><h3>抽象</h3><p>方法名稱表達「要做什麼」，內部實作負責「怎麼做到」。使用者看行為，維護者看細節。</p></article>
+          <article class="card reveal"><div class="card-kicker">Inheritance</div><h3>繼承</h3><p><code>DeviceManagerPage</code> 是一種 <code>BasePage</code>，因此共享 wait、find、click。沒有合理的 is-a 關係時不要硬用。</p></article>
+          <article class="card reveal"><div class="card-kicker">Polymorphism</div><h3>多型</h3><p>Android 與 iPhone 可以提供一致的 <code>open_bluetooth_settings()</code>，各自處理不同底層實作。</p></article>
+        </div>
+        <div class="grid-2" style="margin-top:20px">
+          <div class="code-window reveal">
+            <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>底層細節洩漏</span></div>
+            <pre><span class="cm"># 呼叫端被迫知道 locator 與 Appium</span>
+driver.find_element(
+    AppiumBy.XPATH,
+    <span class="str">"//android.widget.Button[3]"</span>
+).click()</pre>
+          </div>
+          <div class="code-window reveal">
+            <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>封裝後</span></div>
+            <pre><span class="cm"># 呼叫端只描述想完成的行為</span>
+device_manager.<span class="fn">tap_add_device</span>()
+
+<span class="cm"># locator 改變時，Feature 與 Step 不必改</span></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="responsibility">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="section-no">05 · RESPONSIBILITY</div>
+          <h2>Class 不等於良好 OOP</h2>
+          <p class="section-intro">如果一個 class 因為十種不同理由而改變，它只是穿著物件外套的大型工具箱。</p>
+        </div>
+        <div class="god-object reveal">
+          <div class="god-core">
+            <h3>ADBTool</h3>
+            <p>技術上是 class，但同時承擔太多不同生命週期與變更原因。</p>
+            <div class="responsibilities"><span class="pill">Command</span><span class="pill">Retry</span><span class="pill">Shell</span><span class="pill">Files</span><span class="pill">Process</span><span class="pill">Package</span><span class="pill">Reboot</span><span class="pill">Logcat</span></div>
+          </div>
+          <div class="split-arrow">→</div>
+          <div class="capabilities">
+            <div class="capability"><strong>CommandRunner</strong><small>唯一的 subprocess、timeout、retry、error</small></div>
+            <div class="capability"><strong>FileSystem</strong><small>push、pull、exists、remove</small></div>
+            <div class="capability"><strong>PackageManager</strong><small>install、uninstall、force-stop</small></div>
+            <div class="capability"><strong>Lifecycle</strong><small>root、reboot、wait-ready</small></div>
+            <div class="capability"><strong>Logcat</strong><small>clear、dump、filter</small></div>
+            <div class="capability"><strong>AdbDevice</strong><small>以 composition 提供一致入口</small></div>
+          </div>
+        </div>
+        <blockquote class="thesis reveal">Single Responsibility 的判斷方式：這個 class 有幾種<em>不同的變更原因</em>？</blockquote>
+      </div>
+    </section>
+
+    <section id="page-object">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="section-no">06 · PAGE OBJECT MODEL</div>
+          <h2>好的 Page Object 長什麼樣？</h2>
+          <p class="section-intro">Page Object 是 UI 與測試之間的翻譯者：對上說領域語言，對下處理 locator、等待與畫面細節。</p>
+        </div>
+        <div class="do-dont">
+          <div class="do reveal"><h3>Page 應該負責</h3><ul class="checklist"><li>保存由外部注入的 driver</li><li>封裝 locator 與元素查找</li><li>提供導航與畫面操作</li><li>公開使用者看得懂的方法名稱</li><li>回報畫面狀態或可觀察結果</li></ul></div>
+          <div class="dont reveal"><h3>Page 不應該負責</h3><ul class="checklist"><li>撰寫完整的 Gherkin Scenario</li><li>管理整套測試資料與報告</li><li>把多個 Scenario 串成巨大流程</li><li>偷偷建立全域 driver</li><li>成為所有 UI 功能的萬用 Page</li></ul></div>
+        </div>
+        <div class="card reveal" style="margin-top:20px">
+          <div class="card-kicker">Rule of thumb</div>
+          <h3>先問：「這是誰的行為？」</h3>
+          <p>如果是畫面上的使用者操作，放在 Page；如果是通用的 ADB、CAN 或 OCR 技術能力，放在底層 service；如果是測試的條件與預期，留在 Feature 與 Step。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="bdd">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="section-no">07 · BEHAVIOR-DRIVEN DEVELOPMENT</div>
+          <h2>BDD 不只是 Gherkin</h2>
+          <p class="section-intro">BDD 是用具體的行為範例，讓需求、測試與實作採用同一套語言溝通。工具只是承載方式，不是目的。</p>
+        </div>
+        <div class="grid-3">
+          <article class="card reveal"><div class="icon violet">A</div><h3>共同語言</h3><p>PM、QA 與 Developer 對「連接成功」使用相同詞彙，減少各自解讀。</p></article>
+          <article class="card reveal"><div class="icon blue">B</div><h3>具體範例</h3><p>不只說「系統應正常」，而是寫出前置狀態、發生行為與可觀察結果。</p></article>
+          <article class="card reveal"><div class="icon green">C</div><h3>可執行規格</h3><p>同一份行為描述既能接受人工 review，也能綁定自動化執行。</p></article>
+        </div>
+        <div class="do-dont" style="margin-top:20px">
+          <div class="dont reveal"><h3>BDD 不是</h3><ul class="checklist"><li>把既有測試逐句翻成 Given／When／Then</li><li>Behave 或 Cucumber 的同義詞</li><li>只屬於 QA 的文件格式</li><li>把 XPath 寫成中文句子</li></ul></div>
+          <div class="do reveal"><h3>BDD 真正關心</h3><ul class="checklist"><li>團隊是否理解同一個行為</li><li>範例是否明確且可驗證</li><li>結果是否能從系統外部觀察</li><li>場景是否能代表需求規則</li></ul></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="gherkin">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="section-no">08 · GIVEN / WHEN / THEN</div>
+          <h2>一個場景，一個清楚的行為</h2>
+          <p class="section-intro">Given 建立世界，When 觸發事件，Then 觀察結果。每一段都有不同責任。</p>
+        </div>
+        <div class="step-flow reveal">
+          <div class="step-node"><strong>Given · 假設</strong><small>建立測試所需前置狀態</small></div>
+          <div class="step-node"><strong>When · 當</strong><small>執行一個主要行為</small></div>
+          <div class="step-node"><strong>Then · 那麼</strong><small>驗證外部可觀察結果</small></div>
+          <div class="step-node"><strong>Cleanup</strong><small>成功或失敗都恢復環境</small></div>
+        </div>
+        <div class="code-window gherkin reveal">
+          <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>bluetooth_connection.feature</span></div>
+          <pre><span class="kw">場景:</span> 已配對的手機可以連接藍牙音訊
+  <span class="kw">假設</span> 手機 <span class="str">"Pixel 10"</span> 已與車機配對
+  <span class="kw">並且</span> 手機目前未連線
+  <span class="kw">當</span> 使用者在 Device Manager 連接 <span class="str">"Pixel 10"</span>
+  <span class="kw">那麼</span> <span class="str">"Pixel 10"</span> 應顯示為 <span class="str">"Connected"</span>
+  <span class="kw">並且</span> Bluetooth Audio 應為可用</pre>
+        </div>
+        <div class="grid-2" style="margin-top:20px">
+          <div class="card reveal"><span class="bad-label">✕ TOO TECHNICAL</span><h3>當使用 XPath 找到第三個 Button</h3><p>Feature 洩漏 Appium 實作。Locator 一改，需求文件也跟著改。</p></div>
+          <div class="card reveal"><span class="good-label">✓ BEHAVIOR LANGUAGE</span><h3>當使用者啟用 Auto Park Brake</h3><p>描述系統行為。底層技術改變時，Feature 仍然成立。</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="scenario">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="section-no">09 · SCENARIO QUALITY</div>
+          <h2>好的 Scenario 能獨立說完一件事</h2>
+          <p class="section-intro">場景不是腳本片段。它應該清楚說明條件、行為與結果，而且不依賴其他場景先跑成功。</p>
+        </div>
+        <table class="compare reveal">
+          <thead><tr><th>檢查面向</th><th>好的場景</th><th>危險訊號</th></tr></thead>
+          <tbody>
+            <tr><td>可讀性</td><td>Domain 使用者能理解</td><td>充滿 API、locator、sleep</td></tr>
+            <tr><td>獨立性</td><td>自己建立前置狀態並清理</td><td>依賴上一個 Scenario 的結果</td></tr>
+            <tr><td>行為焦點</td><td>一個主要 When</td><td>同時測試多條不相關流程</td></tr>
+            <tr><td>驗證方式</td><td>觀察使用者或外部系統可見結果</td><td>只驗證內部函式被呼叫</td></tr>
+            <tr><td>硬體條件</td><td>明確宣告 phone、RF、CAN 前置需求</td><td>缺設備時靜默 skip 或誤判產品失敗</td></tr>
+          </tbody>
+        </table>
+        <div class="timeline reveal">
+          <div class="timeline-item"><strong>Setup</strong> — 建立裝置、driver、CAN 與測試資料。</div>
+          <div class="timeline-item"><strong>Exercise</strong> — 執行場景所描述的唯一主要行為。</div>
+          <div class="timeline-item"><strong>Verify</strong> — 驗證 UI、CAN、log 或裝置的外部可觀察結果。</div>
+          <div class="timeline-item"><strong>Cleanup</strong> — 即使中途失敗也還原設定、停止背景任務並釋放 session。</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="together">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="section-no">10 · BETTER TOGETHER</div>
+          <h2>BDD 定義「測什麼」<br>OOP 組織「怎麼做」</h2>
+          <p class="section-intro">兩者不是競爭關係。BDD 保護需求語言，OOP 保護程式邊界。</p>
+        </div>
+        <table class="compare reveal">
+          <thead><tr><th>問題</th><th>BDD</th><th>OOP</th></tr></thead>
+          <tbody>
+            <tr><td>測試要驗證什麼？</td><td>主要負責</td><td>不決定需求</td></tr>
+            <tr><td>如何讓需求可閱讀？</td><td>共同語言與範例</td><td>提供可讀的 domain API</td></tr>
+            <tr><td>UI 操作如何封裝？</td><td>不應知道細節</td><td>Page Object 負責</td></tr>
+            <tr><td>底層能力如何重用？</td><td>共用 Step</td><td>物件、service 與 composition</td></tr>
+            <tr><td>Driver 如何管理？</td><td>描述前置狀態</td><td>環境層建立並注入物件</td></tr>
+            <tr><td>XPath 放哪裡？</td><td>絕對不放 Feature</td><td>由 Page／locator 層封裝</td></tr>
+          </tbody>
+        </table>
+        <blockquote class="thesis reveal"><em>Feature 是規格入口，Page Object 是技術邊界。</em> 中間的 Step 應該薄到一眼就能看懂它在轉接什麼。</blockquote>
+      </div>
+    </section>
+
+    <section id="walkthrough">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="section-no">11 · END-TO-END WALKTHROUGH</div>
+          <h2>一句話，如何真的操作到 HU？</h2>
+          <p class="section-intro">沿著一個步驟往下追，就能看到每一層如何只做自己的工作。</p>
+        </div>
+        <div class="step-flow reveal">
+          <div class="step-node"><strong>Feature</strong><small>「當使用者開啟 Device Manager」</small></div>
+          <div class="step-node"><strong>Step</strong><small>建立 Page 並呼叫 open()</small></div>
+          <div class="step-node"><strong>Page</strong><small>表達開啟畫面的 domain 行為</small></div>
+          <div class="step-node"><strong>Module → HU</strong><small>執行 Appium locator、wait、popup handling</small></div>
+        </div>
+        <div class="grid-3">
+          <div class="code-window reveal">
+            <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>Feature</span></div>
+            <pre><span class="kw">當</span> 使用者開啟
+   Device Manager</pre>
+          </div>
+          <div class="code-window reveal">
+            <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>Step</span></div>
+            <pre><span class="kw">def</span> <span class="fn">open_dm</span>(context):
+    <span class="fn">DeviceManagerPage</span>(
+        context.driver
+    ).<span class="fn">open</span>()</pre>
+          </div>
+          <div class="code-window reveal">
+            <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>Page</span></div>
+            <pre><span class="kw">class</span> DeviceManagerPage:
+    <span class="kw">def</span> <span class="fn">open</span>(self):
+        hu_open_device_manager(
+            self.driver
+        )</pre>
+          </div>
+        </div>
+        <div class="card reveal" style="margin-top:20px">
+          <div class="card-kicker">The payoff</div>
+          <h3>Locator 改變時，只修正擁有 locator 的那一層</h3>
+          <p>Feature 不變、Step 不變、測試意圖不變。這就是封裝、分層與共同語言一起產生的維護價值。</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="ai">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <div class="section-no">12 · WORKING WITH AI</div>
+          <h2>不要只叫 AI「改成 OOP」</h2>
+          <p class="section-intro">AI 需要的是可以驗收的架構約束：參考模式、責任邊界、依賴方向、相容性要求，以及不可改變的行為。</p>
+        </div>
+        <div class="grid-2">
+          <div class="dont reveal"><h3>資訊不足的指令</h3><p><code>請幫我把這些檔案改成 OOP。</code></p><ul class="checklist"><li>沒有說明責任邊界</li><li>沒有指定參考架構</li><li>沒有盤點呼叫端</li><li>沒有相容性與驗證條件</li></ul></div>
+          <div class="do reveal"><h3>可執行的架構要求</h3><ul class="checklist"><li>可用 Prompt：Layered Architecture + Page Object Model + Single Responsibility + Encapsulation + Dependency Injection</li><li>先唯讀分析再設計</li><li>指定參考 class 與呼叫層</li><li>定義依賴方向與 public API</li><li>保留行為、回傳值與 exception contract</li></ul></div>
+        </div>
+        <div class="code-window prompt-box reveal" style="margin-top:30px">
+          <pre>請先唯讀分析，不要立即修改。
+
+我要的不是單純把函式包進 class，而是參照：
+- &lt;&lt;共同基底類別檔案&gt;&gt;
+- &lt;&lt;Domain 物件參考檔案&gt;&gt;
+- &lt;&lt;上層呼叫端目錄或檔案&gt;&gt;
+
+請分析 &lt;&lt;目標檔案或目標目錄&gt;&gt; 的責任、相依關係與所有呼叫端。
+
+設計要求：
+1. 每個 class 只有一個清楚的主要責任。
+2. &lt;&lt;底層操作&gt;&gt; 只能有一個執行入口。
+3. 外部依賴透過 constructor 或明確 dependency injection 傳入。
+4. 上層只使用 domain-level public API。
+5. 優先 composition，不建立沒有意義的繼承。
+6. 保留參數、預設值、timeout、retry、回傳值與 exception contract。
+7. 盤點所有呼叫端並提出 backward compatibility 方法。
+
+請先提供現況責任清單、class/file 拆分、public API、依賴方向、
+相容性策略與 migration plan，等我確認後才實作。</pre>
+        </div>
+        <blockquote class="thesis reveal">不要只是把函式包進 class；先定義 <em>responsibility、dependency direction、object lifecycle 與 public API</em>。</blockquote>
+
+        <div class="card reveal" id="design-questions" style="margin-top:42px; padding:clamp(24px, 4vw, 42px)">
+          <div class="section-no">FOUR DESIGN QUESTIONS · 深入解釋</div>
+          <h2 style="margin-top:10px">寫 class 前，先回答四個問題</h2>
+          <p class="section-intro">這四個概念決定物件怎麼切、怎麼合作。它們比單純要求 AI「使用 class」更具體，也更容易驗收。</p>
+
+          <table class="compare" style="margin-top:28px">
+            <thead><tr><th>概念</th><th>要回答的問題</th><th>DeviceManagerPage 範例</th></tr></thead>
+            <tbody>
+              <tr><td>Responsibility</td><td>這個物件負責什麼？</td><td>負責 Device Manager 畫面的導航、操作與狀態查詢</td></tr>
+              <tr><td>Dependency direction</td><td>誰可以依賴誰？</td><td>Step → Page → Appium helper → driver</td></tr>
+              <tr><td>Object lifecycle</td><td>物件何時建立、共用、重建與銷毀？</td><td>driver 由環境層建立，Page 接收 driver，不自行建立 session</td></tr>
+              <tr><td>Public API</td><td>外部可以使用哪些穩定方法？</td><td><code>open()</code>、<code>tap_add_device()</code>、<code>get_device_names()</code></td></tr>
+            </tbody>
+          </table>
+
+          <div style="margin-top:52px">
+            <div class="card-kicker">01 · Responsibility</div>
+            <h3>責任：這個 class 為什麼存在？</h3>
+            <p>Responsibility 要界定物件應該處理哪些事情，以及哪些事情不屬於它。以下方法都描述 Device Manager 畫面，因此責任一致：</p>
+            <div class="code-window">
+              <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>一致的責任</span></div>
+              <pre><span class="kw">class</span> DeviceManagerPage:
+    <span class="kw">def</span> <span class="fn">open</span>(self): ...
+    <span class="kw">def</span> <span class="fn">tap_add_device</span>(self): ...
+    <span class="kw">def</span> <span class="fn">get_device_names</span>(self): ...</pre>
+            </div>
+            <p>如果又加入下面的方法，責任就開始混亂：</p>
+            <div class="code-window">
+              <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>不屬於 Page 的責任</span></div>
+              <pre><span class="kw">def</span> <span class="fn">install_apk</span>(self): ...          <span class="cm"># ADB / Package 管理</span>
+<span class="kw">def</span> <span class="fn">parse_can_signal</span>(self): ...     <span class="cm"># CAN 處理</span>
+<span class="kw">def</span> <span class="fn">generate_allure_report</span>(self): ... <span class="cm"># 報告系統</span></pre>
+            </div>
+            <blockquote class="thesis">判斷方式：這些 method 是否會因為<em>同一種原因</em>而改變？如果 UI、ADB、CAN 或報告格式都會迫使同一個 class 修改，它很可能承擔太多責任。</blockquote>
+          </div>
+
+          <div style="margin-top:52px">
+            <div class="card-kicker">02 · Dependency direction</div>
+            <h3>依賴方向：哪一層可以知道哪一層？</h3>
+            <p>高階層描述意圖，低階層提供能力；依賴應該穩定地往下流動：</p>
+            <div class="layer-stack" style="margin-block:24px">
+              <div class="layer layer-feature"><strong>Feature</strong><small>描述測試行為</small><span class="rule">不認識 Python、XPath 或 driver</span></div>
+              <div class="arrow-down"></div>
+              <div class="layer layer-step"><strong>Steps</strong><small>轉接自然語言</small><span class="rule">可以依賴 Page</span></div>
+              <div class="arrow-down"></div>
+              <div class="layer layer-page"><strong>Pages</strong><small>提供 domain API</small><span class="rule">可以依賴 helper 與 driver</span></div>
+              <div class="arrow-down"></div>
+              <div class="layer layer-module"><strong>Helpers / Driver</strong><small>執行技術細節</small><span class="rule">不應反過來認識 Feature 或 Step</span></div>
+            </div>
+            <div class="grid-2">
+              <div class="code-window">
+                <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>Step → Page</span></div>
+                <pre><span class="kw">def</span> <span class="fn">open_device_manager</span>(context):
+    <span class="fn">DeviceManagerPage</span>(
+        context.driver
+    ).<span class="fn">open</span>()</pre>
+              </div>
+              <div class="code-window">
+                <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>Page → Helper</span></div>
+                <pre><span class="kw">class</span> DeviceManagerPage:
+    <span class="kw">def</span> <span class="fn">open</span>(self):
+        <span class="fn">hu_open_device_manager</span>(
+            self.driver
+        )</pre>
+              </div>
+            </div>
+            <p>底層 helper 不應反過來 import Step：</p>
+            <div class="code-window">
+              <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>錯誤的反向依賴</span></div>
+              <pre><span class="cm"># 不適合：底層模組反過來認識測試場景</span>
+<span class="kw">from</span> features.steps.device_manager_steps <span class="kw">import</span> open_device_manager</pre>
+            </div>
+            <p>反向依賴容易造成循環 import、上下層互相綁死、底層工具無法獨立使用，以及修改 Feature／Step 時意外影響底層。</p>
+          </div>
+
+          <div style="margin-top:52px">
+            <div class="card-kicker">03 · Object lifecycle</div>
+            <h3>生命週期：誰建立物件，也要知道誰負責清理</h3>
+            <p>Object lifecycle 定義物件何時建立、保存多久、何時重建，以及由誰負責關閉。以 Appium driver 為例：</p>
+            <div class="timeline">
+              <div class="timeline-item"><strong>before_scenario</strong> — 建立 Appium driver。</div>
+              <div class="timeline-item"><strong>Scenario 執行</strong> — 將 driver 注入 <code>DeviceManagerPage(driver)</code>。</div>
+              <div class="timeline-item"><strong>Page 使用</strong> — 多個 Page 共用既有 session，不偷偷建立新 session。</div>
+              <div class="timeline-item"><strong>after_scenario</strong> — 統一執行 <code>driver.quit()</code> 並釋放資源。</div>
+            </div>
+            <div class="grid-2" style="margin-top:24px">
+              <div class="code-window">
+                <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>較好的注入方式</span></div>
+                <pre>driver = <span class="fn">get_driver</span>(context)
+page = <span class="fn">DeviceManagerPage</span>(driver)
+page.<span class="fn">open</span>()</pre>
+              </div>
+              <div class="code-window">
+                <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>危險的隱藏生命週期</span></div>
+                <pre><span class="kw">class</span> DeviceManagerPage:
+    <span class="kw">def</span> <span class="fn">__init__</span>(self):
+        self.driver = \
+            <span class="fn">create_new_appium_session</span>()</pre>
+              </div>
+            </div>
+            <p>Page 自己建立 driver 後，外部便難以知道誰負責 <code>quit()</code>、是否每次都建立新 session、多個 Page 是否共用 driver，以及失效後由誰重建。</p>
+            <table class="compare" style="margin-top:24px">
+              <thead><tr><th>物件</th><th>常見生命週期</th><th>需要明確的清理責任</th></tr></thead>
+              <tbody>
+                <tr><td>Appium driver</td><td>一個 Scenario 或 Session</td><td><code>driver.quit()</code></td></tr>
+                <tr><td>Page Object</td><td>短暫建立，共用既有 driver</td><td>通常不自行關閉 driver</td></tr>
+                <tr><td>ADB device</td><td>可能維持整次測試執行</td><td>由環境層管理連線</td></tr>
+                <tr><td>UI element</td><td>當下查找、短暫使用</td><td>避免長期保存過期元素</td></tr>
+                <tr><td>CAN listener</td><td>從開始監聽到驗證完成</td><td>成功或失敗都必須停止</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div style="margin-top:52px">
+            <div class="card-kicker">04 · Public API</div>
+            <h3>公開介面：外部只看見穩定的 domain language</h3>
+            <p>好的 Public API 描述使用者意圖；XPath、resource ID、retry、popup 與座標計算等細節留在物件內部。</p>
+            <div class="grid-2">
+              <div class="code-window">
+                <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>外部使用的 Public API</span></div>
+                <pre>page.<span class="fn">open</span>()
+page.<span class="fn">tap_add_device</span>()
+page.<span class="fn">device_in_list</span>(<span class="str">"Pixel 10"</span>)</pre>
+              </div>
+              <div class="code-window">
+                <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>物件內部的實作</span></div>
+                <pre><span class="kw">class</span> DeviceManagerPage:
+    <span class="kw">def</span> <span class="fn">tap_add_device</span>(self):
+        button = self.<span class="fn">_find_add_device_button</span>()
+        button.click()
+
+    <span class="kw">def</span> <span class="fn">_find_add_device_button</span>(self):
+        ...</pre>
+              </div>
+            </div>
+            <p><code>tap_add_device()</code> 是外部可依賴的 Public API；<code>_find_add_device_button()</code> 是可被替換的內部實作。Locator 改變時，外部仍然使用同一個方法。</p>
+          </div>
+
+          <div style="margin-top:52px">
+            <div class="card-kicker">PUTTING IT TOGETHER</div>
+            <h3>四個概念合在一起</h3>
+            <div class="code-window">
+              <div class="code-head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>device_manager_page.py</span></div>
+              <pre><span class="kw">class</span> DeviceManagerPage(BasePage):
+    <span class="kw">def</span> <span class="fn">__init__</span>(self, driver):
+        <span class="fn">super</span>().<span class="fn">__init__</span>(driver)
+
+    <span class="kw">def</span> <span class="fn">open</span>(self):
+        <span class="fn">hu_open_device_manager</span>(self.driver)
+        <span class="kw">return</span> self
+
+    <span class="kw">def</span> <span class="fn">tap_add_device</span>(self):
+        <span class="fn">hu_open_add_device_screen</span>(self.driver)
+        <span class="kw">return</span> self</pre>
+            </div>
+            <div class="grid-2" style="margin-top:20px">
+              <div class="card"><h3>Responsibility</h3><p>只負責 Device Manager UI 行為。</p></div>
+              <div class="card"><h3>Dependency direction</h3><p>Page 向下依賴 helper 與 driver。</p></div>
+              <div class="card"><h3>Object lifecycle</h3><p>外部建立 driver，再注入 Page。</p></div>
+              <div class="card"><h3>Public API</h3><p>外部使用 <code>open()</code> 與 <code>tap_add_device()</code>。</p></div>
+            </div>
+            <blockquote class="thesis">先決定每個物件負責什麼、上下層怎麼依賴、物件由誰建立與清理，以及外部應該看到哪些穩定方法；<em>最後才開始寫 class</em>。</blockquote>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="summary">
+      <div class="wrap">
+        <div class="summary-banner reveal">
+          <div class="section-no">THE FIVE TAKEAWAYS</div>
+          <h2>五句話帶走</h2>
+          <div class="takeaways">
+            <div class="takeaway">有 class，不代表有良好的 OOP。</div>
+            <div class="takeaway">好的 OOP 來自清楚的責任、狀態、生命週期與依賴邊界。</div>
+            <div class="takeaway">BDD 的核心是共同理解與具體範例，不只是 Gherkin 語法。</div>
+            <div class="takeaway">Feature 描述行為；Step 負責轉接；Page 封裝 UI；Module 處理技術。</div>
+            <div class="takeaway">BDD 定義「測什麼」，OOP 組織「怎麼做」。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer><div class="wrap">OOP × BDD · 測試自動化實戰指南 · 適合瀏覽器閱讀、內部分享與列印</div></footer>
+  </main>
+
+  <script>
+    const progress = document.getElementById('progress');
+    const sidebar = document.getElementById('sidebar');
+    const menuToggle = document.getElementById('menuToggle');
+    const navLinks = [...document.querySelectorAll('.nav-link')];
+    const sections = [...document.querySelectorAll('header[id], section[id]')];
+
+    function updateProgress() {
+      const max = document.documentElement.scrollHeight - innerHeight;
+      progress.style.width = `${max > 0 ? (scrollY / max) * 100 : 0}%`;
+    }
+
+    menuToggle.addEventListener('click', () => {
+      const open = sidebar.classList.toggle('open');
+      menuToggle.setAttribute('aria-expanded', String(open));
+      menuToggle.textContent = open ? '×' : '☰';
+    });
+
+    navLinks.forEach(link => link.addEventListener('click', () => {
+      sidebar.classList.remove('open');
+      menuToggle.setAttribute('aria-expanded', 'false');
+      menuToggle.textContent = '☰';
+    }));
+
+    const sectionObserver = new IntersectionObserver(entries => {
+      const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (!visible) return;
+      navLinks.forEach(link => link.classList.toggle('active', link.getAttribute('href') === `#${visible.target.id}`));
+    }, { rootMargin: '-20% 0px -68% 0px', threshold: [0, .2, .5] });
+
+    const revealObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: .08 });
+
+    sections.forEach(section => sectionObserver.observe(section));
+    document.querySelectorAll('.reveal').forEach(element => revealObserver.observe(element));
+    addEventListener('scroll', updateProgress, { passive: true });
+    addEventListener('resize', updateProgress);
+    updateProgress();
+  </script>
+</body>
+</html>
